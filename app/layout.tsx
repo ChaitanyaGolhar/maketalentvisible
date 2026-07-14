@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Career Identity Engine | Making Talent Visible",
+  title: "Making Talent Visible",
   description:
     "Discover your Career Archetype and understand exactly where you stand in your career journey. A 4-minute assessment that generates your personalized Career Snapshot.",
   keywords: [
