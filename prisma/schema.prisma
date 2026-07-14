@@ -1,0 +1,202 @@
+// Career Identity Engine — Prisma Schema
+// Domain model per PRD Section 6
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Assessment Domain ─────────────────────────────────────────────────────
+
+model AssessmentSession {
+  id                   String   @id @default(cuid())
+  sessionId            String   @unique
+  startedAt            DateTime @default(now())
+  completedAt          DateTime?
+  status               String   @default("STARTED") // STARTED | IN_PROGRESS | COMPLETED | ABANDONED
+  completionPercentage Float    @default(0)
+  device               String?
+  browser              String?
+  trafficSource        String?
+  landingPageVersion   String?  @default("v1")
+  assessmentVersion    String?  @default("v1")
+
+  responses        AssessmentResponse[]
+  reflection       Reflection?
+  snapshot         CareerSnapshot?
+  behaviorEvents   BehaviorEvent[]
+  foundingMember   FoundingMember?
+  interviewCandidate InterviewCandidate?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model AssessmentQuestion {
+  id            String   @id @default(cuid())
+  section       String
+  questionNumber Int
+  question      String
+  questionType  String   // SINGLE_CHOICE | MULTI_CHOICE | TEXT | SCALE
+  options       String   // JSON string of options array
+  displayOrder  Int
+  isRequired    Boolean  @default(true)
+  isActive      Boolean  @default(true)
+  signals       String   // JSON: which signals this question affects
+  createdAt     DateTime @default(now())
+}
+
+model AssessmentResponse {
+  id                  String   @id @default(cuid())
+  assessmentSessionId String
+  questionId          String
+  selectedOption      String?  // JSON for multi-choice
+  textResponse        String?
+  responseTime        Int?     // milliseconds
+  answerChanged       Boolean  @default(false)
+  previousAnswer      String?
+  createdAt           DateTime @default(now())
+
+  session  AssessmentSession  @relation(fields: [assessmentSessionId], references: [id])
+}
+
+model Reflection {
+  id                  String   @id @default(cuid())
+  assessmentSessionId String   @unique
+  surprised           Boolean?
+  reflection          String?
+  emotion             String?  // HOPEFUL | MOTIVATED | CURIOUS | CONFUSED | FRUSTRATED | EXCITED
+  submittedAt         DateTime @default(now())
+
+  session AssessmentSession @relation(fields: [assessmentSessionId], references: [id])
+}
+
+// ─── Career Snapshot Domain ────────────────────────────────────────────────
+
+model CareerSnapshot {
+  id                  String   @id @default(cuid())
+  assessmentSessionId String   @unique
+  visibilityScore     Float    @default(0)
+  networkScore        Float    @default(0)
+  opportunityScore    Float    @default(0)
+  growthScore         Float    @default(0)
+  visibilityLabel     String   @default("Early Stage")
+  networkLabel        String   @default("Early Stage")
+  opportunityLabel    String   @default("Early Stage")
+  growthLabel         String   @default("Early Stage")
+  careerArchetype     String   // SILENT_BUILDER | HIDDEN_ACHIEVER | etc.
+  summary             String
+  strengths           String   // JSON array
+  growthAreas         String   // JSON array
+  nextSteps           String   // JSON array of { week, action }
+  createdAt           DateTime @default(now())
+
+  session         AssessmentSession @relation(fields: [assessmentSessionId], references: [id])
+  recommendations Recommendation[]
+}
+
+model Recommendation {
+  id          String   @id @default(cuid())
+  snapshotId  String
+  priority    Int
+  title       String
+  description String
+  category    String   // VISIBILITY | NETWORKING | OPPORTUNITY | GROWTH
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  snapshot CareerSnapshot @relation(fields: [snapshotId], references: [id])
+}
+
+// ─── Analytics Domain ──────────────────────────────────────────────────────
+
+model BehaviorEvent {
+  id            String   @id @default(cuid())
+  sessionId     String
+  event         String   // ASSESSMENT_STARTED | QUESTION_VIEWED | QUESTION_ANSWERED | etc.
+  questionId    String?
+  previousValue String?
+  newValue      String?
+  timeSpent     Int?     // milliseconds
+  device        String?
+  browser       String?
+  page          String?
+  timestamp     DateTime @default(now())
+
+  session AssessmentSession @relation(fields: [sessionId], references: [id])
+}
+
+// ─── Founding Member Domain ────────────────────────────────────────────────
+
+model FoundingMember {
+  id                  String   @id @default(cuid())
+  email               String   @unique
+  assessmentSessionId String?  @unique
+  consent             Boolean  @default(true)
+  interviewInterest   Boolean  @default(false)
+  joinedAt            DateTime @default(now())
+  emailVerified       Boolean  @default(false)
+  source              String?  // SNAPSHOT | LANDING | etc.
+
+  session AssessmentSession? @relation(fields: [assessmentSessionId], references: [id])
+}
+
+// ─── Interview Domain ──────────────────────────────────────────────────────
+
+model InterviewCandidate {
+  id                  String   @id @default(cuid())
+  assessmentSessionId String   @unique
+  priorityScore       Float    @default(0)
+  reason              String?
+  status              String   @default("PENDING") // PENDING | SCHEDULED | COMPLETED | REJECTED
+  assignedTo          String?
+  notes               String?
+  suggestedQuestions  String?  // JSON array
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  session AssessmentSession @relation(fields: [assessmentSessionId], references: [id])
+}
+
+// ─── Research Domain ───────────────────────────────────────────────────────
+
+model ResearchInsight {
+  id          String   @id @default(cuid())
+  category    String   // PAIN_POINT | OPPORTUNITY | HYPOTHESIS | QUOTE
+  title       String?
+  description String
+  source      String?  // ASSESSMENT | INTERVIEW | OBSERVATION
+  confidence  Float?   @default(0.5)
+  status      String   @default("NEEDS_RESEARCH") // VALIDATED | PARTIALLY_VALIDATED | CONTRADICTED | NEEDS_RESEARCH
+  tags        String?  // JSON array
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model QuoteLibrary {
+  id                  String   @id @default(cuid())
+  assessmentSessionId String?
+  quote               String
+  emotion             String?
+  theme               String?
+  persona             String?
+  approved            Boolean  @default(false)
+  tags                String?  // JSON array
+  createdAt           DateTime @default(now())
+}
+
+model ProductDecision {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  evidence    String?
+  decisionDate DateTime @default(now())
+  owner       String?
+  status      String   @default("PENDING") // APPROVED | PENDING | REJECTED
+  hypothesis  String?
+  createdAt   DateTime @default(now())
+}
