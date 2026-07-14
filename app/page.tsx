@@ -71,7 +71,7 @@ export default function LandingPage() {
   }, []);
 
   return (
-    <div className={styles.fontSans} style={{ selectionBackgroundColor: '#2E9EE8', selectionColor: '#ffffff' }}>
+    <div className={styles.fontSans}>
       
       {/* Sticky Mobile CTA */}
       <div className={`${styles.stickyCta} ${stickyVisible ? styles.visible : ''}`}>
